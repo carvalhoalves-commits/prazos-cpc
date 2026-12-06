@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "prazos-cpc"
-version = "0.1.0"
+version = "0.1.1"
 description = "Cálculo de prazos processuais cíveis em dias úteis, segundo o CPC/2015."
 readme = "README.md"
 license = { file = "LICENSE" }

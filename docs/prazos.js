@@ -25,6 +25,62 @@
     [12, 25, "Natal", 0],
   ];
 
+
+  /* Feriados estaduais e municipais optativos (mesma tabela de src/prazos_cpc/locais.py). */
+  var NOMES_UF = {
+    AL: "Alagoas",
+    AM: "Amazonas",
+    BA: "Bahia",
+    CE: "Ceará",
+    DF: "Distrito Federal",
+    MA: "Maranhão",
+    PA: "Pará",
+    PB: "Paraíba",
+    PE: "Pernambuco",
+    RJ: "Rio de Janeiro",
+    RS: "Rio Grande do Sul",
+    SE: "Sergipe",
+    SP: "São Paulo",
+  };
+
+  var MUNICIPIOS = {
+    "feira-de-santana": { uf: "BA", nome: "Feira de Santana" },
+    salvador: { uf: "BA", nome: "Salvador" },
+    brasilia: { uf: "DF", nome: "Brasília" },
+  };
+
+  /* [mês, dia, nome, jaNacional] */
+  var FERIADOS_ESTADUAIS = {
+    AL: [[9, 16, "Emancipação política de Alagoas", false]],
+    AM: [[9, 5, "Elevação do Amazonas à categoria de província", false]],
+    BA: [[7, 2, "Independência da Bahia (Data Magna)", false]],
+    CE: [[3, 25, "Data Magna do Ceará", false]],
+    DF: [
+      [4, 21, "Fundação de Brasília", true],
+      [11, 30, "Dia do Evangélico", false],
+    ],
+    MA: [[7, 28, "Adesão do Maranhão à Independência", false]],
+    PA: [[8, 15, "Adesão do Pará à Independência", false]],
+    PB: [[8, 5, "Emancipação política da Paraíba", false]],
+    PE: [[3, 6, "Data Magna de Pernambuco (Revolução Pernambucana)", false]],
+    RJ: [[4, 23, "São Jorge", false]],
+    RS: [[9, 20, "Revolução Farroupilha", false]],
+    SE: [[7, 8, "Emancipação política de Sergipe", false]],
+    SP: [[7, 9, "Revolução Constitucionalista de 1932", false]],
+  };
+
+  var FERIADOS_MUNICIPAIS = {
+    "BA|feira-de-santana": [
+      [6, 24, "São João", false],
+      [7, 26, "Senhora Santana (padroeira)", false],
+    ],
+    "BA|salvador": [
+      [6, 24, "São João", false],
+      [12, 8, "Nossa Senhora da Conceição", false],
+    ],
+    "DF|brasilia": [],
+  };
+
   var SEMANA = [
     "segunda-feira",
     "terça-feira",
@@ -199,6 +255,132 @@
     return mapa[iso] || null;
   }
 
+
+  function stripAcentosSimples(s) {
+    return String(s)
+      .toLowerCase()
+      .replace(/[áàâã]/g, "a")
+      .replace(/[éê]/g, "e")
+      .replace(/í/g, "i")
+      .replace(/[óôõ]/g, "o")
+      .replace(/[úü]/g, "u")
+      .replace(/ç/g, "c");
+  }
+
+  function normalizarUf(uf) {
+    if (uf == null || String(uf).trim() === "") {
+      return null;
+    }
+    var sigla = String(uf).trim().toUpperCase();
+    if (!Object.prototype.hasOwnProperty.call(NOMES_UF, sigla)) {
+      throw new Error(
+        "UF desconhecida: " + uf + ". Use uma destas: " + Object.keys(NOMES_UF).sort().join(", ") + "."
+      );
+    }
+    return sigla;
+  }
+
+  function normalizarMunicipio(municipio) {
+    if (municipio == null || String(municipio).trim() === "") {
+      return null;
+    }
+    var slug = stripAcentosSimples(municipio)
+      .replace(/_/g, "-")
+      .replace(/\s+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-|-$/g, "");
+    if (!Object.prototype.hasOwnProperty.call(MUNICIPIOS, slug)) {
+      throw new Error(
+        "Município desconhecido: " +
+          municipio +
+          ". Há tabela embutida para: " +
+          Object.keys(MUNICIPIOS).sort().join(", ") +
+          "."
+      );
+    }
+    return slug;
+  }
+
+  function resolverLocalidade(uf, municipio) {
+    var slug = normalizarMunicipio(municipio);
+    var sigla = normalizarUf(uf);
+    if (slug && !sigla) {
+      sigla = MUNICIPIOS[slug].uf;
+    }
+    if (slug && sigla && MUNICIPIOS[slug].uf !== sigla) {
+      throw new Error(
+        "O município " + MUNICIPIOS[slug].nome + " pertence à UF " + MUNICIPIOS[slug].uf + ", não a " + sigla + "."
+      );
+    }
+    return { uf: sigla, municipio: slug };
+  }
+
+  function feriadosLocaisEmbutidos(ano, uf, municipio, incluirJaNacionais) {
+    if (ano < 1) {
+      throw new Error("Ano inválido: " + ano + ".");
+    }
+    var loc = resolverLocalidade(uf, municipio);
+    var itens = [];
+    if (loc.uf && FERIADOS_ESTADUAIS[loc.uf]) {
+      itens = itens.concat(FERIADOS_ESTADUAIS[loc.uf]);
+    }
+    if (loc.uf && loc.municipio) {
+      var chave = loc.uf + "|" + loc.municipio;
+      if (FERIADOS_MUNICIPAIS[chave]) {
+        itens = itens.concat(FERIADOS_MUNICIPAIS[chave]);
+      }
+    }
+    var resultado = {};
+    for (var i = 0; i < itens.length; i++) {
+      var item = itens[i];
+      if (item[3] && !incluirJaNacionais) {
+        continue;
+      }
+      var iso = toISO(new Date(Date.UTC(ano, item[0] - 1, item[1])));
+      resultado[iso] = item[2];
+    }
+    var ordenado = {};
+    Object.keys(resultado)
+      .sort()
+      .forEach(function (k) {
+        ordenado[k] = resultado[k];
+      });
+    return ordenado;
+  }
+
+  function nomeFeriadoLocal(iso, uf, municipio) {
+    var p = parts(iso);
+    var mapa = feriadosLocaisEmbutidos(p.year, uf, municipio, false);
+    return mapa[iso] || null;
+  }
+
+  function nomeFeriadoNacionalAnotado(iso, uf, municipio) {
+    var base = nomeFeriadoNacional(iso);
+    if (!base) {
+      return null;
+    }
+    var loc = resolverLocalidade(uf, municipio);
+    var p = parts(iso);
+    if (loc.uf === "DF" && p.month === 4 && p.day === 21) {
+      return "Tiradentes / Fundação de Brasília";
+    }
+    return base;
+  }
+
+  function municipiosDaUf(uf) {
+    var sigla = normalizarUf(uf);
+    var lista = [];
+    Object.keys(MUNICIPIOS).forEach(function (slug) {
+      if (!sigla || MUNICIPIOS[slug].uf === sigla) {
+        lista.push({ slug: slug, nome: MUNICIPIOS[slug].nome, uf: MUNICIPIOS[slug].uf });
+      }
+    });
+    lista.sort(function (a, b) {
+      return a.nome < b.nome ? -1 : a.nome > b.nome ? 1 : 0;
+    });
+    return lista;
+  }
+
   /* Porta de carregar_feriados_locais para texto (não lê arquivo). */
   function analisarFeriadosLocais(origem) {
     if (origem == null || origem === "") {
@@ -273,11 +455,15 @@
     return s;
   }
 
-  function CalendarioForense(feriadosLocais) {
+  function CalendarioForense(feriadosLocais, uf, municipio) {
+    var loc = resolverLocalidade(uf, municipio);
+    this._uf = loc.uf;
+    this._municipio = loc.municipio;
     this._feriadosLocais = conjunto(
       feriadosLocais == null ? [] : analisarFeriadosLocais(feriadosLocais)
     );
     this._cacheNacionais = {};
+    this._cacheEmbutidos = {};
   }
 
   CalendarioForense.prototype.feriadosLocaisLista = function () {
@@ -308,8 +494,27 @@
     );
   };
 
+  CalendarioForense.prototype.feriadosEmbutidosDoAno = function (ano) {
+    if (!this._cacheEmbutidos[ano]) {
+      this._cacheEmbutidos[ano] = feriadosLocaisEmbutidos(
+        ano,
+        this._uf,
+        this._municipio,
+        false
+      );
+    }
+    return this._cacheEmbutidos[ano];
+  };
+
   CalendarioForense.prototype.ehFeriadoLocal = function (iso) {
-    return Object.prototype.hasOwnProperty.call(this._feriadosLocais, iso);
+    if (Object.prototype.hasOwnProperty.call(this._feriadosLocais, iso)) {
+      return true;
+    }
+    var p = parts(iso);
+    return Object.prototype.hasOwnProperty.call(
+      this.feriadosEmbutidosDoAno(p.year),
+      iso
+    );
   };
 
   CalendarioForense.prototype.motivoNaoUtil = function (iso) {
@@ -320,10 +525,10 @@
       return weekday(iso) === 5 ? "sábado" : "domingo";
     }
     if (this.ehFeriadoNacional(iso)) {
-      return nomeFeriadoNacional(iso) || "feriado nacional";
+      return nomeFeriadoNacionalAnotado(iso, this._uf, this._municipio) || "feriado nacional";
     }
     if (this.ehFeriadoLocal(iso)) {
-      return "feriado local";
+      return nomeFeriadoLocal(iso, this._uf, this._municipio) || "feriado local";
     }
     return null;
   };
@@ -441,7 +646,11 @@
 
     var cal =
       opcoes.calendario ||
-      new CalendarioForense(opcoes.feriadosLocais || null);
+      new CalendarioForense(
+        opcoes.feriadosLocais || null,
+        opcoes.uf || null,
+        opcoes.municipio || null
+      );
 
     var disponib = disponibilizacao;
     if (disponib) {
@@ -494,6 +703,15 @@
     feriadosMoveis: feriadosMoveis,
     feriadosNacionais: feriadosNacionais,
     nomeFeriadoNacional: nomeFeriadoNacional,
+    feriadosLocaisEmbutidos: feriadosLocaisEmbutidos,
+    nomeFeriadoLocal: nomeFeriadoLocal,
+    nomeFeriadoNacionalAnotado: nomeFeriadoNacionalAnotado,
+    normalizarUf: normalizarUf,
+    normalizarMunicipio: normalizarMunicipio,
+    resolverLocalidade: resolverLocalidade,
+    municipiosDaUf: municipiosDaUf,
+    NOMES_UF: NOMES_UF,
+    MUNICIPIOS: MUNICIPIOS,
     analisarFeriadosLocais: analisarFeriadosLocais,
     normalizarDataToken: normalizarDataToken,
     CalendarioForense: CalendarioForense,

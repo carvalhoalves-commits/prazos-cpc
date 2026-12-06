@@ -100,6 +100,8 @@ def calcular_prazo(
     publicacao: date | None = None,
     dobro: bool = False,
     feriados_locais: str | Iterable[date] | None = None,
+    uf: str | None = None,
+    municipio: str | None = None,
     calendario: CalendarioForense | None = None,
 ) -> ResultadoPrazo:
     """Calcula o vencimento de um prazo processual em dias úteis.
@@ -122,9 +124,13 @@ def calcular_prazo(
         e 229 do CPC, conforme a hipótese).
     feriados_locais:
         Feriados extras (iterável de datas ou caminho de arquivo).
+    uf:
+        Sigla da UF para incluir feriados estaduais embutidos.
+    municipio:
+        Município com tabela embutida (ex.: ``"feira-de-santana"``).
     calendario:
         Calendário já configurado; se omitido, cria-se um com os
-        ``feriados_locais`` informados.
+        ``feriados_locais``, a ``uf`` e o ``municipio`` informados.
 
     Returns
     -------
@@ -141,7 +147,9 @@ def calcular_prazo(
     if disponibilizacao is None and publicacao is None:
         raise ValueError("Informe a data de disponibilização no DJEN ou a de publicação/intimação.")
 
-    cal = calendario or CalendarioForense(feriados_locais=feriados_locais)
+    cal = calendario or CalendarioForense(
+        feriados_locais=feriados_locais, uf=uf, municipio=municipio
+    )
     disponib = disponibilizacao
     if disponib is not None:
         publicacao = data_publicacao(disponib, cal)

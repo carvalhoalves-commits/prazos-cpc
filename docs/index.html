@@ -180,6 +180,7 @@
 
     input[type="date"],
     input[type="number"],
+    select,
     textarea {
       font: inherit;
       font-size: 1rem;
@@ -193,6 +194,7 @@
 
     input[type="date"]:focus,
     input[type="number"]:focus,
+    select:focus,
     textarea:focus,
     button:focus-visible,
     .tipos label:focus-within {
@@ -448,7 +450,7 @@
       <p class="kicker">CPC/2015 · arts. 219, 220 e 224</p>
       <h1>Calculadora de prazos processuais</h1>
       <p>Conta somente dias úteis, observa o recesso forense e a regra de publicação no DJEN. As mesmas regras da biblioteca <em>prazos-cpc</em>.</p>
-      <p class="leis">Feriados nacionais (inclusive móveis e, a partir de 2024, o Dia da Consciência Negra) já estão incluídos. Feriados locais devem ser informados.</p>
+      <p class="leis">Feriados nacionais (inclusive móveis e, a partir de 2024, o Dia da Consciência Negra) já estão incluídos. Feriados estaduais e alguns municipais entram se você escolher a UF e o município. Outras datas locais podem ser informadas abaixo.</p>
     </header>
 
     <form id="formulario" novalidate>
@@ -485,10 +487,26 @@
         </span>
       </label>
 
+      <div class="grade">
+        <label class="campo">
+          <span>UF (opcional)</span>
+          <select id="uf">
+            <option value="">Não informar</option>
+          </select>
+        </label>
+        <label class="campo">
+          <span>Município (opcional)</span>
+          <select id="municipio">
+            <option value="">Não informar</option>
+          </select>
+        </label>
+      </div>
+      <p class="ajuda" style="margin-top: -0.35rem; margin-bottom: 0.9rem;">A tabela embutida inclui, entre outros, o 2 de julho na Bahia, o Dia do Evangélico no DF, São João e Senhora Santana em Feira de Santana, e São João e 8 de dezembro em Salvador. No DF, 21 de abril (Tiradentes / Fundação de Brasília) não é contado duas vezes.</p>
+
       <label class="campo" style="margin-bottom: 1rem;">
-        <span>Feriados locais (opcional)</span>
+        <span>Feriados locais extras (opcional)</span>
         <textarea id="feriados" placeholder="Uma data por linha, por exemplo:&#10;2026-06-24  São João&#10;08/12/2026  Conceição"></textarea>
-        <p class="ajuda">Aceita AAAA-MM-DD ou DD/MM/AAAA. Linhas iniciadas por # são ignoradas. Pontos facultativos e feriados municipais ou estaduais não entram sozinhos.</p>
+        <p class="ajuda">Aceita AAAA-MM-DD ou DD/MM/AAAA. Linhas iniciadas por # são ignoradas. Use para datas que não estejam na tabela da UF/município.</p>
       </label>
 
       <button type="submit">Calcular prazo</button>
@@ -521,12 +539,51 @@
       var diasInput = document.getElementById("dias");
       var dobroInput = document.getElementById("dobro");
       var feriadosInput = document.getElementById("feriados");
+      var ufInput = document.getElementById("uf");
+      var municipioInput = document.getElementById("municipio");
       var erroEl = document.getElementById("erro");
       var resultadoEl = document.getElementById("resultado");
       var marcosEl = document.getElementById("marcos");
       var resumoEl = document.getElementById("resumo");
       var listaEl = document.getElementById("dias-lista");
       var P = window.PrazosCPC;
+
+      function preencherUfs() {
+        var ufs = Object.keys(P.NOMES_UF).sort();
+        for (var i = 0; i < ufs.length; i++) {
+          var opt = document.createElement("option");
+          opt.value = ufs[i];
+          opt.textContent = ufs[i] + " — " + P.NOMES_UF[ufs[i]];
+          ufInput.appendChild(opt);
+        }
+      }
+
+      function preencherMunicipios() {
+        var atual = municipioInput.value;
+        municipioInput.innerHTML = "";
+        var vazio = document.createElement("option");
+        vazio.value = "";
+        vazio.textContent = "Não informar";
+        municipioInput.appendChild(vazio);
+        var lista = P.municipiosDaUf(ufInput.value || null);
+        for (var i = 0; i < lista.length; i++) {
+          var opt = document.createElement("option");
+          opt.value = lista[i].slug;
+          opt.textContent = lista[i].nome + " (" + lista[i].uf + ")";
+          municipioInput.appendChild(opt);
+        }
+        if (atual) {
+          municipioInput.value = atual;
+          if (municipioInput.value !== atual) {
+            municipioInput.value = "";
+          }
+        }
+      }
+
+      preencherUfs();
+      preencherMunicipios();
+      ufInput.addEventListener("change", preencherMunicipios);
+
 
       function tipoAtual() {
         var marcado = form.querySelector('input[name="tipo"]:checked');
@@ -661,6 +718,12 @@
         }
 
         var opcoes = { dobro: dobroInput.checked, feriadosLocais: feriados };
+        if (ufInput.value) {
+          opcoes.uf = ufInput.value;
+        }
+        if (municipioInput.value) {
+          opcoes.municipio = municipioInput.value;
+        }
         if (tipoAtual() === "djen") {
           opcoes.disponibilizacao = rawData;
         } else {

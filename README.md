@@ -8,7 +8,7 @@ Não tem dependências externas de execução: basta o Python 3.9 ou superior.
 
 ## English summary
 
-`prazos-cpc` is a small, dependency-free Python 3 library and CLI that computes Brazilian civil procedural deadlines under the 2015 Code of Civil Procedure. It counts only business days, treats the day after electronic publication (DJEN) as the start of the period, suspends running deadlines during the forensic recess (20 December–20 January), skips national holidays (including movable ones computed from Easter), accepts extra local holidays, and can double a deadline when the statutory hypotheses apply. It is a helper for lawyers and students, not a substitute for checking the court's own calendar.
+`prazos-cpc` is a small, dependency-free Python 3 library and CLI that computes Brazilian civil procedural deadlines under the 2015 Code of Civil Procedure. It counts only business days, treats the day after electronic publication (DJEN) as the start of the period, suspends running deadlines during the forensic recess (20 December–20 January), skips national holidays (including movable ones computed from Easter), accepts extra local holidays (including a built-in optional table of selected state and municipal holidays, e.g. Bahia and Feira de Santana), and can double a deadline when the statutory hypotheses apply. It is a helper for lawyers and students, not a substitute for checking the court's own calendar.
 
 ## O que faz
 
@@ -19,7 +19,7 @@ A partir da data de **disponibilização** do ato no DJEN (ou da **publicação/
 - o vencimento, já em dias úteis;
 - opcionalmente, a lista de todos os dias úteis contados.
 
-Também permite listar os feriados nacionais de um ano e consultar se uma data é dia útil para fins de prazo.
+Também permite listar os feriados de um ano (nacionais e, se informados, os locais embutidos) e consultar se uma data é dia útil para fins de prazo.
 
 ## Base legal
 
@@ -40,9 +40,12 @@ Não são dias úteis, para os efeitos desta biblioteca:
 - feriados nacionais fixos (1º de janeiro, Tiradentes, 1º de maio, 7 de setembro, 12 de outubro, 2 e 15 de novembro, 25 de dezembro e, a partir de 2024, o Dia Nacional de Zumbi e da Consciência Negra, em 20 de novembro, nos termos da Lei n. 14.759/2023);
 - feriados móveis calculados a partir da Páscoa: segunda e terça de Carnaval, Sexta-feira Santa e Corpus Christi (estes, ainda quando não sejam feriado nacional formal, costumam ser de recesso ou sem expediente forense);
 - o recesso forense de 20 de dezembro a 20 de janeiro, inclusive;
-- feriados estaduais, municipais ou pontos facultativos do tribunal, **se informados** pelo usuário (arquivo ou lista de datas).
+- feriados estaduais e alguns municipais da **tabela embutida**, se o usuário informar a UF e, se for o caso, o município (`--uf BA --municipio feira-de-santana`);
+- demais feriados municipais, estaduais sem tabela ou pontos facultativos do tribunal, **se informados** pelo usuário (arquivo ou lista de datas).
 
-Pontos facultativos e feriados locais **não** são excluídos automaticamente.
+A tabela embutida é optativa e só contém datas com base legal conhecida. Na Bahia, inclui o 2 de julho (Independência da Bahia, Constituição estadual de 1989). No Distrito Federal, o 21 de abril já é Tiradentes (feriado nacional) e também Fundação de Brasília — a data não é contada duas vezes; em 30 de novembro entra o Dia do Evangélico (Lei Distrital n. 963/1995). Em Feira de Santana, entram 24 de junho (São João) e 26 de julho (Senhora Santana), nos termos da Lei Municipal n. 851/1978. Em Salvador, entram 24 de junho (São João, Lei Municipal n. 1.997/1967) e 8 de dezembro (Nossa Senhora da Conceição), conforme a relação oficial de feriados locais do TJBA. Outros feriados estaduais consolidados (por exemplo, 9 de julho em São Paulo e 20 de setembro no Rio Grande do Sul) também estão na tabela.
+
+Pontos facultativos e feriados locais **fora da tabela** não são excluídos automaticamente.
 
 ## Instalação
 
@@ -60,7 +63,7 @@ PYTHONPATH=src python -m prazos_cpc calcular -d 2026-03-13 -n 15
 
 ## Uso no navegador
 
-A calculadora web está em [carvalhoalves-commits.github.io/prazos-cpc](https://carvalhoalves-commits.github.io/prazos-cpc/). É uma página única, sem instalação, que aplica as mesmas regras desta biblioteca: informe a data de disponibilização no DJEN (ou a da intimação direta), o número de dias, se o prazo corre em dobro e, se for o caso, os feriados locais. O resultado traz a data de publicação, o início da contagem, o vencimento e a lista dia a dia dos dias computados e dos que foram pulados, com o motivo.
+A calculadora web está em [carvalhoalves-commits.github.io/prazos-cpc](https://carvalhoalves-commits.github.io/prazos-cpc/). É uma página única, sem instalação, que aplica as mesmas regras desta biblioteca: informe a data de disponibilização no DJEN (ou a da intimação direta), o número de dias, se o prazo corre em dobro, a UF e o município (quando constarem da tabela embutida) e, se for o caso, feriados locais extras. O resultado traz a data de publicação, o início da contagem, o vencimento e a lista dia a dia dos dias computados e dos que foram pulados, com o motivo.
 
 ## Uso na linha de comando
 
@@ -77,14 +80,18 @@ prazos-cpc calcular --publicacao 2026-03-16 --dias 15
 # Prazo em dobro e listagem dos dias contados
 prazos-cpc calcular -d 2026-03-13 -n 15 --dobro --mostrar-dias
 
-# Feriados municipais ou estaduais (uma data ISO por linha, no arquivo)
+# Feriados da tabela embutida (UF e, se quiser, município)
+prazos-cpc calcular -d 2026-06-19 -n 15 --uf BA --municipio feira-de-santana
+
+# Feriados municipais ou estaduais extras (uma data ISO por linha, no arquivo)
 prazos-cpc calcular -d 2026-06-22 -n 15 --feriados-locais feriados-locais.txt
 
-# Feriados nacionais de um ano
+# Feriados nacionais de um ano, ou nacionais + locais embutidos
 prazos-cpc feriados 2026
+prazos-cpc feriados 2026 --uf BA --municipio salvador
 
 # Consultar se uma data é dia útil para prazo
-prazos-cpc dia-util 2026-01-20
+prazos-cpc dia-util 2026-07-02 --uf BA
 ```
 
 Exemplo de saída:
@@ -103,7 +110,7 @@ O arquivo de feriados locais aceita uma data por linha no formato `AAAA-MM-DD`. 
 
 ```python
 from datetime import date
-from prazos_cpc import calcular_prazo, CalendarioForense, feriados_nacionais
+from prazos_cpc import calcular_prazo, CalendarioForense, feriados_nacionais, feriados_locais_embutidos
 
 resultado = calcular_prazo(
     15,
@@ -115,16 +122,24 @@ print(resultado.inicio)        # 2026-03-17
 print(resultado.vencimento)    # 2026-04-07
 print(resultado.descrever())
 
-# Feriado municipal (exemplo: São João, em 24 de junho)
+# Tabela embutida: Independência da Bahia e feriados de Feira de Santana
 resultado_ba = calcular_prazo(
     15,
-    disponibilizacao=date(2026, 6, 22),
-    feriados_locais=[date(2026, 6, 24)],
-    dobro=False,
+    disponibilizacao=date(2026, 6, 19),
+    uf="BA",
+    municipio="feira-de-santana",
 )
 
-calendario = CalendarioForense(feriados_locais=[date(2026, 6, 24)])
+calendario = CalendarioForense(uf="BA", municipio="feira-de-santana")
+assert not calendario.eh_dia_util(date(2026, 7, 2))
 assert not calendario.eh_dia_util(date(2026, 6, 24))
+
+# Ainda é possível informar datas avulsas (arquivo ou lista)
+calendario_extra = CalendarioForense(feriados_locais=[date(2026, 6, 24)])
+assert not calendario_extra.eh_dia_util(date(2026, 6, 24))
+
+for dia, nome in feriados_locais_embutidos(2026, uf="BA").items():
+    print(dia, nome)
 
 for dia, nome in feriados_nacionais(2026).items():
     print(dia, nome)
@@ -149,7 +164,7 @@ Esta ferramenta é um auxílio à conferência de prazos. **Não substitui** a c
 
 ## Feito com Grok
 
-Este projeto foi desenvolvido com a ajuda do Grok (assistente Grok Bot). A concepção da biblioteca, as regras do CPC/2015 aplicadas à contagem, os testes e a documentação foram elaborados em colaboração com o assistente; a revisão jurídica do resultado, antes de qualquer uso profissional, permanece com o advogado que o utiliza.
+Este projeto foi desenvolvido com a ajuda do Grok (assistente Grok Bot). A concepção da biblioteca, as regras do CPC/2015 aplicadas à contagem, os testes e a documentação foram elaborados em colaboração com o assistente. A tabela embutida de feriados locais foi acrescentada a partir de sugestão do @grok. A revisão jurídica do resultado, antes de qualquer uso profissional, permanece com o advogado que o utiliza.
 
 Um texto curto sobre o uso de assistentes de inteligência artificial na organização de um gabinete de advocacia está em [`docs/gabinete-com-ia.md`](docs/gabinete-com-ia.md).
 

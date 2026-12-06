@@ -9,6 +9,7 @@ from datetime import date
 from prazos_cpc import __version__
 from prazos_cpc.calendario import CalendarioForense
 from prazos_cpc.feriados import feriados_nacionais
+from prazos_cpc.locais import feriados_locais_embutidos, nome_feriado_nacional_anotado
 from prazos_cpc.prazos import calcular_prazo
 
 
@@ -19,6 +20,23 @@ def _data(texto: str) -> date:
         raise argparse.ArgumentTypeError(
             f"Data inválida {texto!r}. Use o formato AAAA-MM-DD."
         ) from exc
+
+
+
+def _adicionar_localidade(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--uf",
+        metavar="SIGLA",
+        help="UF para incluir feriados estaduais embutidos (ex.: BA, DF, SP).",
+    )
+    parser.add_argument(
+        "--municipio",
+        metavar="NOME",
+        help=(
+            "Município com tabela embutida: feira-de-santana, salvador ou brasilia. "
+            "A UF, se omitida, é inferida."
+        ),
+    )
 
 
 def _montar_analisador() -> argparse.ArgumentParser:
@@ -69,8 +87,9 @@ def _montar_analisador() -> argparse.ArgumentParser:
     calcular.add_argument(
         "--feriados-locais",
         metavar="ARQUIVO",
-        help="Arquivo com feriados locais (uma data ISO por linha).",
+        help="Arquivo com feriados locais extras (uma data ISO por linha).",
     )
+    _adicionar_localidade(calcular)
     calcular.add_argument(
         "--mostrar-dias",
         action="store_true",
@@ -82,6 +101,7 @@ def _montar_analisador() -> argparse.ArgumentParser:
         help="Listar os feriados nacionais (fixos e móveis) de um ano.",
     )
     feriados.add_argument("ano", type=int, help="Ano civil (ex.: 2026).")
+    _adicionar_localidade(feriados)
 
     util = sub.add_parser(
         "dia-util",
@@ -91,8 +111,9 @@ def _montar_analisador() -> argparse.ArgumentParser:
     util.add_argument(
         "--feriados-locais",
         metavar="ARQUIVO",
-        help="Arquivo com feriados locais (uma data ISO por linha).",
+        help="Arquivo com feriados locais extras (uma data ISO por linha).",
     )
+    _adicionar_localidade(util)
     return parser
 
 
@@ -101,20 +122,43 @@ def main(argv: list[str] | None = None) -> int:
     parser = _montar_analisador()
     args = parser.parse_args(argv)
 
-    if args.comando == "feriados":
-        mapa = feriados_nacionais(args.ano)
-        for dia, nome in mapa.items():
-            print(f"{dia.isoformat()}  {nome}")
-        return 0
-
-    if args.comando == "dia-util":
-        cal = CalendarioForense(feriados_locais=args.feriados_locais)
-        motivo = cal.motivo_nao_util(args.data)
-        if motivo is None:
-            print(f"{args.data.isoformat()} é dia útil para contagem de prazo.")
+    try:
+        if args.comando == "feriados":
+            mapa = feriados_nacionais(args.ano)
+            locais = {}
+            if getattr(args, "uf", None) or getattr(args, "municipio", None):
+                locais = feriados_locais_embutidos(
+                    args.ano, uf=args.uf, municipio=args.municipio
+                )
+            datas = sorted(set(mapa) | set(locais))
+            for dia in datas:
+                if dia in mapa:
+                    nome = nome_feriado_nacional_anotado(
+                        dia, uf=getattr(args, "uf", None), municipio=getattr(args, "municipio", None)
+                    ) or mapa[dia]
+                    marca = "  [nacional]"
+                    if dia in locais:
+                        marca = "  [nacional; também local]"
+                    print(f"{dia.isoformat()}  {nome}{marca if locais else ''}")
+                else:
+                    print(f"{dia.isoformat()}  {locais[dia]}  [local]")
             return 0
-        print(f"{args.data.isoformat()} não é dia útil: {motivo}.")
-        return 0
+
+        if args.comando == "dia-util":
+            cal = CalendarioForense(
+                feriados_locais=args.feriados_locais,
+                uf=getattr(args, "uf", None),
+                municipio=getattr(args, "municipio", None),
+            )
+            motivo = cal.motivo_nao_util(args.data)
+            if motivo is None:
+                print(f"{args.data.isoformat()} é dia útil para contagem de prazo.")
+                return 0
+            print(f"{args.data.isoformat()} não é dia útil: {motivo}.")
+            return 0
+    except ValueError as exc:
+        print(f"erro: {exc}", file=sys.stderr)
+        return 2
 
     try:
         resultado = calcular_prazo(
@@ -123,6 +167,8 @@ def main(argv: list[str] | None = None) -> int:
             publicacao=args.publicacao,
             dobro=args.dobro,
             feriados_locais=args.feriados_locais,
+            uf=args.uf,
+            municipio=args.municipio,
         )
     except ValueError as exc:
         print(f"erro: {exc}", file=sys.stderr)

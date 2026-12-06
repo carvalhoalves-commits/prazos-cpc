@@ -380,6 +380,51 @@ conferirCronologia("15d", r15);
 conferirCronologia("recesso", receso);
 conferirCronologia("local", comLocal);
 
+
+/* ---------- Feriados locais embutidos ---------- */
+
+const ba2026 = P.feriadosLocaisEmbutidos(2026, "BA");
+eq("BA 2 jul 2026", ba2026["2026-07-02"], "Independência da Bahia (Data Magna)");
+
+const df2026 = P.feriadosLocaisEmbutidos(2026, "DF");
+ok("DF não duplica 21 de abril", !Object.prototype.hasOwnProperty.call(df2026, "2026-04-21"));
+eq("DF 30 nov 2026", df2026["2026-11-30"], "Dia do Evangélico");
+eq(
+  "DF anota Fundação de Brasília",
+  P.nomeFeriadoNacionalAnotado("2026-04-21", "DF"),
+  "Tiradentes / Fundação de Brasília"
+);
+eq("BA não anota Fundação", P.nomeFeriadoNacionalAnotado("2026-04-21", "BA"), "Tiradentes");
+
+const feira = P.feriadosLocaisEmbutidos(2026, null, "feira-de-santana");
+eq("Feira São João", feira["2026-06-24"], "São João");
+eq("Feira Santana", feira["2026-07-26"], "Senhora Santana (padroeira)");
+ok("Feira inclui 2 de julho estadual", Object.prototype.hasOwnProperty.call(feira, "2026-07-02"));
+ok("Feira não inclui 18 de setembro", !Object.prototype.hasOwnProperty.call(feira, "2026-09-18"));
+
+const salvador = P.feriadosLocaisEmbutidos(2026, "BA", "salvador");
+eq("Salvador Conceição", salvador["2026-12-08"], "Nossa Senhora da Conceição");
+ok("Salvador não inclui 2 de fevereiro", !Object.prototype.hasOwnProperty.call(salvador, "2026-02-02"));
+
+const calBa = new P.CalendarioForense(null, "BA");
+ok("2 jul 2026 não é útil na BA", !calBa.ehDiaUtil("2026-07-02"));
+ok("2 jul 2026 é útil sem UF", new P.CalendarioForense().ehDiaUtil("2026-07-02"));
+
+const semLocal = P.calcularPrazo(3, { disponibilizacao: "2026-06-19" });
+const comFeira = P.calcularPrazo(3, {
+  disponibilizacao: "2026-06-19",
+  municipio: "feira-de-santana",
+});
+eq("vencimento sem Feira", semLocal.vencimento, "2026-06-25");
+eq("vencimento com Feira (pula São João)", comFeira.vencimento, "2026-06-26");
+ok("São João não entra na contagem", comFeira.diasContados.indexOf("2026-06-24") === -1);
+
+throwsMatch("UF inválida", function () {
+  P.normalizarUf("XX");
+}, "UF desconhecida");
+
+eq("slug Brasília", P.normalizarMunicipio("Brasília"), "brasilia");
+
 /* ---------- Cruzamento com Python ---------- */
 
 const casos = [
@@ -403,6 +448,9 @@ const casos = [
   { dias: 1, disponibilizacao: "2026-03-13" },
   { dias: 30, publicacao: "2026-03-16", dobro: true },
   { dias: 15, disponibilizacao: "2025-12-10", feriados_locais: ["2026-01-21"] },
+  { dias: 3, disponibilizacao: "2026-06-19", uf: "BA", municipio: "feira-de-santana" },
+  { dias: 5, disponibilizacao: "2026-06-26", uf: "BA" },
+  { dias: 5, disponibilizacao: "2026-11-23", uf: "DF" },
 ];
 
 const py = `
@@ -427,6 +475,10 @@ for caso in casos:
         kwargs["feriados_locais"] = [
             date(*map(int, x.split("-"))) for x in caso["feriados_locais"]
         ]
+    if caso.get("uf"):
+        kwargs["uf"] = caso["uf"]
+    if caso.get("municipio"):
+        kwargs["municipio"] = caso["municipio"]
     r = calcular_prazo(caso["dias"], **kwargs)
     saida.append({
         "disponibilizacao": r.disponibilizacao.isoformat() if r.disponibilizacao else None,
@@ -481,6 +533,8 @@ if (python) {
       publicacao: caso.publicacao || null,
       dobro: !!caso.dobro,
       feriadosLocais: caso.feriados_locais || [],
+      uf: caso.uf || null,
+      municipio: caso.municipio || null,
     };
     const r = P.calcularPrazo(caso.dias, opcoes);
     const nome = "cruzamento #" + (i + 1) + " " + ident(caso);

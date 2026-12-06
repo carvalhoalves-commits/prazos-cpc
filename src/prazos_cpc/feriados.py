@@ -10,8 +10,10 @@ Meeus/Jones/Butcher. Carnaval e Corpus Christi, embora nem sempre figurem
 como feriado nacional formal, são tradicionalmente sem expediente forense
 e por isso entram no calendário padrão desta biblioteca.
 
-Pontos facultativos e feriados estaduais ou municipais não são incluídos
-automaticamente: informe-os como feriados locais.
+Pontos facultativos não são incluídos automaticamente. Feriados estaduais
+e alguns municipais podem ser ativados pela UF e pelo município
+(veja ``prazos_cpc.locais``); os demais continuam a ser informados como
+feriados locais avulsos.
 """
 
 from __future__ import annotations
