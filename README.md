@@ -1,14 +1,45 @@
 # prazos-cpc
 
+[![CI](https://github.com/carvalhoalves-commits/prazos-cpc/actions/workflows/ci.yml/badge.svg)](https://github.com/carvalhoalves-commits/prazos-cpc/actions/workflows/ci.yml) ![Python](https://img.shields.io/badge/python-3.9%2B-blue) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Built with Grok](https://img.shields.io/badge/built%20with-Grok%20(xAI)-black)
+
+**Brazilian civil-procedure deadline calculator (CPC/2015), as a zero-dependency Python library, a CLI and a static web app.**
+
+**▶ Try it in the browser: https://carvalhoalves-commits.github.io/prazos-cpc/**
+
+![Web calculator: 15 business days from a DJEN publication on 4 Dec 2026, crossing the forensic recess, due 28 Jan 2027](docs/img/web-calculator.png)
+
+### The problem
+In Brazil, missing a procedural deadline by one day can lose a case. Deadlines run in **business days only** (art. 219), start on the business day *after* publication in the electronic court gazette (DJEN, art. 224), are **suspended during the forensic recess** (20 Dec–20 Jan, art. 220), skip national, state and municipal holidays (including movable ones computed from Easter), and may be doubled for certain parties. Lawyers still count this by hand on paper calendars.
+
+### What it does
+- Computes publication date, start of the count and due date, listing every day counted or skipped and why.
+- Built-in national holidays plus an optional table of state/municipal holidays (e.g. Bahia, Feira de Santana, Salvador, Federal District); extra local dates can be added.
+- Same rules in Python and JavaScript; a parity test checks the web app against the Python library on hundreds of cases.
+- It is the deadline engine reused by [`intimacoes-grok`](https://github.com/carvalhoalves-commits/intimacoes-grok), which reads court notices with the Grok API.
+
+### Quickstart
+```bash
+git clone https://github.com/carvalhoalves-commits/prazos-cpc.git && cd prazos-cpc
+python -m pip install -e ".[dev]"
+prazos-cpc calcular -d 2026-12-04 -n 15 --mostrar-dias   # 15 business days from DJEN availability
+python -m pytest -q && node tests/test_web.js    # 71 Python tests + 347 web parity checks
+```
+
+### Built with Grok
+Designed, coded, tested and documented together with Grok (Grok Bot). The optional state/municipal holiday table was added after a suggestion from **@grok** on X.
+
+> Helper tool for lawyers and students; always check the court's own calendar. Full documentation in Portuguese below.
+
+---
+
+## Português
+
 Biblioteca e ferramenta de linha de comando em Python 3 para calcular prazos processuais cíveis em dias úteis, segundo o Código de Processo Civil de 2015.
 
 Não tem dependências externas de execução: basta o Python 3.9 ou superior.
 
 **Use no navegador: https://carvalhoalves-commits.github.io/prazos-cpc/**
 
-## English summary
-
-`prazos-cpc` is a small, dependency-free Python 3 library and CLI that computes Brazilian civil procedural deadlines under the 2015 Code of Civil Procedure. It counts only business days, treats the day after electronic publication (DJEN) as the start of the period, suspends running deadlines during the forensic recess (20 December–20 January), skips national holidays (including movable ones computed from Easter), accepts extra local holidays (including a built-in optional table of selected state and municipal holidays, e.g. Bahia and Feira de Santana), and can double a deadline when the statutory hypotheses apply. It is a helper for lawyers and students, not a substitute for checking the court's own calendar.
 
 ## O que faz
 
