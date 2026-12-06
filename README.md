@@ -1,0 +1,146 @@
+# prazos-cpc
+
+Biblioteca e ferramenta de linha de comando em Python 3 para calcular prazos processuais cíveis em dias úteis, segundo o Código de Processo Civil de 2015.
+
+Não tem dependências externas de execução: basta o Python 3.9 ou superior.
+
+## English summary
+
+`prazos-cpc` is a small, dependency-free Python 3 library and CLI that computes Brazilian civil procedural deadlines under the 2015 Code of Civil Procedure. It counts only business days, treats the day after electronic publication (DJEN) as the start of the period, suspends running deadlines during the forensic recess (20 December–20 January), skips national holidays (including movable ones computed from Easter), accepts extra local holidays, and can double a deadline when the statutory hypotheses apply. It is a helper for lawyers and students, not a substitute for checking the court's own calendar.
+
+## O que faz
+
+A partir da data de **disponibilização** do ato no DJEN (ou da **publicação/intimação** já conhecida) e do número de dias do prazo, o programa informa:
+
+- a data de publicação (primeiro dia útil seguinte ao da disponibilização);
+- o início da contagem (primeiro dia útil seguinte ao da publicação);
+- o vencimento, já em dias úteis;
+- opcionalmente, a lista de todos os dias úteis contados.
+
+Também permite listar os feriados nacionais de um ano e consultar se uma data é dia útil para fins de prazo.
+
+## Base legal
+
+As regras implementadas são estas:
+
+- **Art. 219 do CPC**: na contagem de prazo em dias, computam-se somente os dias úteis.
+- **Art. 220 do CPC**: o curso do prazo fica suspenso entre **20 de dezembro e 20 de janeiro**, inclusive (recesso forense). Nesta biblioteca, os dias de recesso também não servem como data de publicação nem como início da contagem.
+- **Art. 224, *caput*, do CPC**: o prazo é contado excluindo o dia do começo e incluindo o do vencimento. O dia do começo é o da publicação ou intimação; o primeiro dia útil seguinte já entra como dia 1.
+- **Art. 224, § 2º**: considera-se data de publicação o primeiro dia útil seguinte ao da disponibilização da informação no Diário da Justiça eletrônico.
+- **Art. 224, § 3º**: a contagem do prazo tem início no primeiro dia útil que seguir ao da publicação.
+- **Arts. 180, 183, 186 e 229**: opção de **prazo em dobro** (Ministério Público, Fazenda Pública, Defensoria Pública e, nos limites legais, litisconsortes com procuradores de escritórios distintos). No processo eletrônico, o art. 229, § 2º, afasta o prazo em dobro do art. 229. A flag `--dobro` apenas dobra os dias informados; cabe a quem usa o programa verificar se a hipótese legal se aplica ao caso.
+
+### Dias que não são contados
+
+Não são dias úteis, para os efeitos desta biblioteca:
+
+- sábados e domingos;
+- feriados nacionais fixos (1º de janeiro, Tiradentes, 1º de maio, 7 de setembro, 12 de outubro, 2 e 15 de novembro, 25 de dezembro e, a partir de 2024, o Dia Nacional de Zumbi e da Consciência Negra, em 20 de novembro, nos termos da Lei n. 14.759/2023);
+- feriados móveis calculados a partir da Páscoa: segunda e terça de Carnaval, Sexta-feira Santa e Corpus Christi (estes, ainda quando não sejam feriado nacional formal, costumam ser de recesso ou sem expediente forense);
+- o recesso forense de 20 de dezembro a 20 de janeiro, inclusive;
+- feriados estaduais, municipais ou pontos facultativos do tribunal, **se informados** pelo usuário (arquivo ou lista de datas).
+
+Pontos facultativos e feriados locais **não** são excluídos automaticamente.
+
+## Instalação
+
+```bash
+git clone https://github.com/carvalhoalves-commits/prazos-cpc.git
+cd prazos-cpc
+python -m pip install -e ".[dev]"
+```
+
+Ou, sem instalar, a partir da raiz do repositório:
+
+```bash
+PYTHONPATH=src python -m prazos_cpc calcular -d 2026-03-13 -n 15
+```
+
+## Uso na linha de comando
+
+```bash
+# Prazo de 15 dias úteis a partir da disponibilização no DJEN
+prazos-cpc calcular --disponibilizacao 2026-03-13 --dias 15
+
+# Mesma coisa, com as formas curtas
+prazos-cpc calcular -d 2026-03-13 -n 15
+
+# Quando a data de publicação ou intimação já é conhecida
+prazos-cpc calcular --publicacao 2026-03-16 --dias 15
+
+# Prazo em dobro e listagem dos dias contados
+prazos-cpc calcular -d 2026-03-13 -n 15 --dobro --mostrar-dias
+
+# Feriados municipais ou estaduais (uma data ISO por linha, no arquivo)
+prazos-cpc calcular -d 2026-06-22 -n 15 --feriados-locais feriados-locais.txt
+
+# Feriados nacionais de um ano
+prazos-cpc feriados 2026
+
+# Consultar se uma data é dia útil para prazo
+prazos-cpc dia-util 2026-01-20
+```
+
+Exemplo de saída:
+
+```
+Disponibilização no DJEN: 2026-03-13
+Publicação/intimação:     2026-03-16
+Início da contagem:       2026-03-17
+Vencimento:               2026-04-07
+Prazo:                    15 dias úteis (15 dia(s) útil(eis) contado(s))
+```
+
+O arquivo de feriados locais aceita uma data por linha no formato `AAAA-MM-DD`. Linhas vazias e linhas iniciadas por `#` são ignoradas; também se admite um comentário após a data.
+
+## Uso como biblioteca
+
+```python
+from datetime import date
+from prazos_cpc import calcular_prazo, CalendarioForense, feriados_nacionais
+
+resultado = calcular_prazo(
+    15,
+    disponibilizacao=date(2026, 3, 13),
+)
+
+print(resultado.publicacao)    # 2026-03-16
+print(resultado.inicio)        # 2026-03-17
+print(resultado.vencimento)    # 2026-04-07
+print(resultado.descrever())
+
+# Feriado municipal (exemplo: São João, em 24 de junho)
+resultado_ba = calcular_prazo(
+    15,
+    disponibilizacao=date(2026, 6, 22),
+    feriados_locais=[date(2026, 6, 24)],
+    dobro=False,
+)
+
+calendario = CalendarioForense(feriados_locais=[date(2026, 6, 24)])
+assert not calendario.eh_dia_util(date(2026, 6, 24))
+
+for dia, nome in feriados_nacionais(2026).items():
+    print(dia, nome)
+```
+
+## Testes
+
+```bash
+python -m pip install -e ".[dev]"
+python -m pytest -q
+```
+
+## Aviso
+
+Esta ferramenta é um auxílio à conferência de prazos. **Não substitui** a consulta ao calendário oficial do tribunal, à legislação específica, aos feriados locais, aos comunicados de suspensão de prazo e à análise do caso concreto (inclusive quanto à incidência de prazo em dobro e ao regime do processo eletrônico). O uso é por conta e responsabilidade de quem calcula. Erros de programação, premissas interpretativas e peculiaridades de cada juízo podem alterar o vencimento.
+
+## Feito com Grok
+
+Este projeto foi desenvolvido com a ajuda do Grok (assistente Grok Bot). A concepção da biblioteca, as regras do CPC/2015 aplicadas à contagem, os testes e a documentação foram elaborados em colaboração com o assistente; a revisão jurídica do resultado, antes de qualquer uso profissional, permanece com o advogado que o utiliza.
+
+Um texto curto sobre o uso de assistentes de inteligência artificial na organização de um gabinete de advocacia está em [`docs/gabinete-com-ia.md`](docs/gabinete-com-ia.md).
+
+## Licença
+
+[MIT](LICENSE) © 2026 Rafael Carvalho-Alves
