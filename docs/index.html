@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>prazos-cpc — Calculadora de prazos processuais cíveis</title>
+  <meta name="description" content="Calculadora de prazos processuais cíveis em dias úteis, segundo o CPC/2015. Arts. 219, 220 e 224. Feito com Grok.">
+  <meta name="theme-color" content="#1c1916">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%231c1916'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='16' fill='%23f6f1e8' font-family='Georgia,serif'%3E§%3C/text%3E%3C/svg%3E">
+  <style>
+    :root {
+      --paper: #f4efe4;
+      --paper-deep: #e8dfcf;
+      --card: #fffdf8;
+      --ink: #1c1916;
+      --ink-soft: #3f3a34;
+      --muted: #6b6358;
+      --rule: #c9b89e;
+      --rule-soft: #e4d8c4;
+      --seal: #8b1e2d;
+      --seal-dark: #5c121c;
+      --forest: #1d4a32;
+      --forest-soft: #e6f0ea;
+      --amber: #8a5a12;
+      --amber-soft: #f4ead6;
+      --marco: #1e3a5f;
+      --marco-soft: #e6eef6;
+      --focus: #8b1e2d;
+      --shadow: 0 1px 2px rgba(28, 25, 22, 0.06), 0 8px 24px rgba(28, 25, 22, 0.06);
+      --serif: "Palatino Linotype", Palatino, "Iowan Old Style", "Book Antiqua", Georgia, serif;
+      --sans: "Segoe UI", "Helvetica Neue", system-ui, -apple-system, sans-serif;
+      --mono: "SFMono-Regular", ui-monospace, "Cascadia Mono", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(1200px 500px at 10% -10%, #fbf6ec 0%, transparent 50%),
+        var(--paper);
+      font-family: var(--sans);
+      font-size: 1rem;
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+
+    .folha {
+      max-width: 42rem;
+      margin: 0 auto;
+      padding: 1.75rem 1.25rem 3rem;
+      padding-left: max(1.25rem, env(safe-area-inset-left));
+      padding-right: max(1.25rem, env(safe-area-inset-right));
+    }
+
+    header {
+      border-top: 3px solid var(--ink);
+      border-bottom: 1px solid var(--rule);
+      padding: 1.15rem 0 1.05rem;
+      margin-bottom: 1.5rem;
+    }
+
+    header .kicker {
+      font-family: var(--sans);
+      font-size: 0.7rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--seal);
+      font-weight: 650;
+      margin: 0 0 0.35rem;
+    }
+
+    header h1 {
+      font-family: var(--serif);
+      font-weight: 600;
+      font-size: clamp(1.7rem, 5vw, 2.25rem);
+      line-height: 1.15;
+      margin: 0 0 0.4rem;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--ink-soft);
+      max-width: 36rem;
+    }
+
+    .leis {
+      margin-top: 0.55rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    form {
+      background: var(--card);
+      border: 1px solid var(--rule-soft);
+      box-shadow: var(--shadow);
+      padding: 1.15rem 1.1rem 1.2rem;
+      border-radius: 2px;
+    }
+
+    fieldset {
+      border: 0;
+      margin: 0 0 1rem;
+      padding: 0;
+    }
+
+    legend, .rotulo {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 650;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+      margin-bottom: 0.45rem;
+    }
+
+    .tipos {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+    }
+
+    .tipos label {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.55rem;
+      border: 1px solid var(--rule);
+      background: var(--paper);
+      padding: 0.7rem 0.75rem;
+      cursor: pointer;
+      font-size: 0.95rem;
+      line-height: 1.3;
+      min-height: 3.1rem;
+    }
+
+    .tipos label:has(input:checked) {
+      border-color: var(--ink);
+      background: #fff;
+      box-shadow: inset 0 0 0 1px var(--ink);
+    }
+
+    .tipos input {
+      margin-top: 0.15rem;
+      accent-color: var(--seal);
+    }
+
+    .tipos small {
+      display: block;
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-weight: 400;
+    }
+
+    .grade {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.85rem 0.9rem;
+      margin-bottom: 0.9rem;
+    }
+
+    label.campo, .campo {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    label.campo span, .campo > span {
+      font-size: 0.78rem;
+      font-weight: 650;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+    }
+
+    input[type="date"],
+    input[type="number"],
+    textarea {
+      font: inherit;
+      font-size: 1rem;
+      color: var(--ink);
+      background: #fff;
+      border: 1px solid var(--rule);
+      border-radius: 2px;
+      padding: 0.6rem 0.7rem;
+      width: 100%;
+    }
+
+    input[type="date"]:focus,
+    input[type="number"]:focus,
+    textarea:focus,
+    button:focus-visible,
+    .tipos label:focus-within {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    textarea {
+      min-height: 6.2rem;
+      resize: vertical;
+      font-family: var(--mono);
+      font-size: 0.9rem;
+      line-height: 1.45;
+    }
+
+    .ajuda {
+      margin: 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .dobro {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.65rem;
+      padding: 0.75rem 0.8rem;
+      background: var(--paper);
+      border: 1px solid var(--rule-soft);
+      margin: 0 0 1rem;
+      cursor: pointer;
+    }
+
+    .dobro input {
+      margin-top: 0.25rem;
+      accent-color: var(--seal);
+    }
+
+    .dobro strong { display: block; font-weight: 650; }
+    .dobro span { display: block; font-size: 0.82rem; color: var(--muted); }
+
+    button[type="submit"] {
+      appearance: none;
+      border: 0;
+      background: var(--ink);
+      color: var(--paper);
+      font-family: var(--sans);
+      font-size: 1rem;
+      font-weight: 650;
+      letter-spacing: 0.03em;
+      width: 100%;
+      padding: 0.85rem 1rem;
+      cursor: pointer;
+      border-radius: 2px;
+    }
+
+    button[type="submit"]:hover {
+      background: var(--seal-dark);
+    }
+
+    .erro {
+      margin: 1rem 0 0;
+      padding: 0.8rem 0.9rem;
+      background: #f8e9e9;
+      border-left: 3px solid var(--seal);
+      color: var(--seal-dark);
+      display: none;
+    }
+
+    .erro.visible { display: block; }
+
+    #resultado {
+      display: none;
+      margin-top: 1.5rem;
+    }
+
+    #resultado.visible { display: block; }
+
+    .marcos {
+      display: grid;
+      gap: 0.6rem;
+    }
+
+    .marco-card {
+      background: var(--card);
+      border: 1px solid var(--rule-soft);
+      padding: 0.85rem 1rem;
+      box-shadow: var(--shadow);
+    }
+
+    .marco-card.vencimento {
+      border: 1px solid var(--ink);
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    .marco-card .nome {
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      font-weight: 650;
+      color: var(--muted);
+      margin: 0 0 0.2rem;
+    }
+
+    .marco-card.vencimento .nome { color: #d8c7a8; }
+
+    .marco-card .data-longa {
+      font-family: var(--serif);
+      font-size: 1.15rem;
+      line-height: 1.3;
+      margin: 0;
+    }
+
+    .marco-card.vencimento .data-longa {
+      font-size: clamp(1.35rem, 4.5vw, 1.7rem);
+    }
+
+    .marco-card .data-iso {
+      margin: 0.15rem 0 0;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .marco-card.vencimento .data-iso { color: #d8c7a8; }
+
+    .resumo-prazo {
+      margin: 0.85rem 0 0;
+      font-size: 0.92rem;
+      color: var(--ink-soft);
+    }
+
+    .cronologia {
+      margin-top: 1.5rem;
+    }
+
+    .cronologia h2 {
+      font-family: var(--serif);
+      font-size: 1.2rem;
+      font-weight: 600;
+      margin: 0 0 0.35rem;
+    }
+
+    .cronologia > p {
+      margin: 0 0 0.8rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    ol.dias {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border: 1px solid var(--rule-soft);
+      background: var(--card);
+    }
+
+    ol.dias li {
+      display: grid;
+      grid-template-columns: 4.6rem 1fr;
+      gap: 0.7rem;
+      padding: 0.55rem 0.75rem;
+      border-top: 1px solid var(--rule-soft);
+      align-items: start;
+    }
+
+    ol.dias li:first-child { border-top: 0; }
+
+    ol.dias .dia-data {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--muted);
+      padding-top: 0.15rem;
+    }
+
+    ol.dias .dia-data strong {
+      display: block;
+      color: var(--ink);
+      font-weight: 650;
+      font-size: 0.86rem;
+    }
+
+    ol.dias .dia-info { min-width: 0; }
+
+    .selo {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 0.12rem 0.4rem;
+      border-radius: 2px;
+      margin-right: 0.35rem;
+      vertical-align: 0.05rem;
+    }
+
+    .selo-contado { background: var(--forest-soft); color: var(--forest); }
+    .selo-pulado { background: var(--paper-deep); color: var(--muted); }
+    .selo-marco { background: var(--marco-soft); color: var(--marco); }
+    .selo-vence { background: #f3e3b8; color: #5c3d08; }
+
+    ol.dias .motivo {
+      margin: 0.15rem 0 0;
+      font-size: 0.86rem;
+      color: var(--ink-soft);
+    }
+
+    ol.dias li.pulado { background: #faf7f1; }
+    ol.dias li.pulado .motivo { color: var(--muted); }
+    ol.dias li.contado { background: #fff; }
+    ol.dias li.marco { background: var(--marco-soft); }
+    ol.dias li.vence {
+      background: var(--amber-soft);
+      box-shadow: inset 3px 0 0 var(--amber);
+    }
+
+    footer {
+      margin-top: 2.25rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--rule);
+      font-size: 0.84rem;
+      color: var(--ink-soft);
+    }
+
+    footer .aviso {
+      margin: 0 0 0.9rem;
+    }
+
+    footer .credito {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    footer a {
+      color: var(--seal-dark);
+      text-underline-offset: 2px;
+    }
+
+    @media (max-width: 560px) {
+      .grade, .tipos { grid-template-columns: 1fr; }
+      ol.dias li { grid-template-columns: 1fr; gap: 0.15rem; }
+      .folha { padding-top: 1.15rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="folha">
+    <header>
+      <p class="kicker">CPC/2015 · arts. 219, 220 e 224</p>
+      <h1>Calculadora de prazos processuais</h1>
+      <p>Conta somente dias úteis, observa o recesso forense e a regra de publicação no DJEN. As mesmas regras da biblioteca <em>prazos-cpc</em>.</p>
+      <p class="leis">Feriados nacionais (inclusive móveis e, a partir de 2024, o Dia da Consciência Negra) já estão incluídos. Feriados locais devem ser informados.</p>
+    </header>
+
+    <form id="formulario" novalidate>
+      <fieldset>
+        <legend>Origem do prazo</legend>
+        <div class="tipos">
+          <label>
+            <input type="radio" name="tipo" value="djen" checked>
+            <span>DJEN<br><small>Data de disponibilização</small></span>
+          </label>
+          <label>
+            <input type="radio" name="tipo" value="intimacao">
+            <span>Intimação direta<br><small>Data da intimação ou publicação</small></span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="grade">
+        <label class="campo">
+          <span id="rotulo-data">Data de disponibilização</span>
+          <input type="date" id="data" required>
+        </label>
+        <label class="campo">
+          <span>Número de dias</span>
+          <input type="number" id="dias" min="1" step="1" value="15" required>
+        </label>
+      </div>
+
+      <label class="dobro">
+        <input type="checkbox" id="dobro">
+        <span>
+          <strong>Prazo em dobro</strong>
+          <span>Arts. 180, 183, 186 e 229 do CPC. A opção apenas dobra os dias; confira se a hipótese legal se aplica, sobretudo no processo eletrônico (art. 229, § 2º).</span>
+        </span>
+      </label>
+
+      <label class="campo" style="margin-bottom: 1rem;">
+        <span>Feriados locais (opcional)</span>
+        <textarea id="feriados" placeholder="Uma data por linha, por exemplo:&#10;2026-06-24  São João&#10;08/12/2026  Conceição"></textarea>
+        <p class="ajuda">Aceita AAAA-MM-DD ou DD/MM/AAAA. Linhas iniciadas por # são ignoradas. Pontos facultativos e feriados municipais ou estaduais não entram sozinhos.</p>
+      </label>
+
+      <button type="submit">Calcular prazo</button>
+    </form>
+
+    <p class="erro" id="erro" role="alert"></p>
+
+    <section id="resultado" aria-live="polite">
+      <div class="marcos" id="marcos"></div>
+      <p class="resumo-prazo" id="resumo"></p>
+      <div class="cronologia">
+        <h2>Dia a dia da contagem</h2>
+        <p>Do marco inicial ao vencimento, com os dias computados e os que foram pulados, e o motivo.</p>
+        <ol class="dias" id="dias-lista"></ol>
+      </div>
+    </section>
+
+    <footer>
+      <p class="aviso">Esta ferramenta é um auxílio à conferência de prazos. <strong>Não substitui</strong> a consulta ao calendário oficial do tribunal, à legislação específica, aos feriados locais, aos comunicados de suspensão de prazo e à análise do caso concreto (inclusive quanto à incidência de prazo em dobro e ao regime do processo eletrônico). O uso é por conta e responsabilidade de quem calcula.</p>
+      <p class="credito">Feito com Grok · <a href="https://github.com/carvalhoalves-commits/prazos-cpc">código no GitHub</a> · MIT © 2026 Rafael Carvalho-Alves</p>
+    </footer>
+  </div>
+
+  <script src="prazos.js"></script>
+  <script>
+    (function () {
+      var form = document.getElementById("formulario");
+      var rotulo = document.getElementById("rotulo-data");
+      var dataInput = document.getElementById("data");
+      var diasInput = document.getElementById("dias");
+      var dobroInput = document.getElementById("dobro");
+      var feriadosInput = document.getElementById("feriados");
+      var erroEl = document.getElementById("erro");
+      var resultadoEl = document.getElementById("resultado");
+      var marcosEl = document.getElementById("marcos");
+      var resumoEl = document.getElementById("resumo");
+      var listaEl = document.getElementById("dias-lista");
+      var P = window.PrazosCPC;
+
+      function tipoAtual() {
+        var marcado = form.querySelector('input[name="tipo"]:checked');
+        return marcado ? marcado.value : "djen";
+      }
+
+      function atualizarRotulo() {
+        rotulo.textContent =
+          tipoAtual() === "djen"
+            ? "Data de disponibilização"
+            : "Data da intimação ou publicação";
+      }
+
+      form.querySelectorAll('input[name="tipo"]').forEach(function (el) {
+        el.addEventListener("change", atualizarRotulo);
+      });
+      atualizarRotulo();
+
+      function mostrarErro(msg) {
+        erroEl.textContent = msg;
+        erroEl.classList.add("visible");
+        resultadoEl.classList.remove("visible");
+      }
+
+      function limparErro() {
+        erroEl.textContent = "";
+        erroEl.classList.remove("visible");
+      }
+
+      function card(nome, iso, extraClass) {
+        var div = document.createElement("div");
+        div.className = "marco-card" + (extraClass ? " " + extraClass : "");
+        div.innerHTML =
+          '<p class="nome"></p><p class="data-longa"></p><p class="data-iso"></p>';
+        div.querySelector(".nome").textContent = nome;
+        div.querySelector(".data-longa").textContent = P.formatarData(iso);
+        div.querySelector(".data-iso").textContent = P.formatarDataCurta(iso);
+        return div;
+      }
+
+      function renderizar(resultado) {
+        marcosEl.innerHTML = "";
+        if (resultado.disponibilizacao) {
+          marcosEl.appendChild(
+            card("Publicação", resultado.publicacao)
+          );
+        } else {
+          marcosEl.appendChild(
+            card("Intimação / publicação", resultado.publicacao)
+          );
+        }
+        marcosEl.appendChild(card("Início da contagem", resultado.inicio));
+        marcosEl.appendChild(
+          card("Vencimento", resultado.vencimento, "vencimento")
+        );
+
+        var origem = resultado.dobro
+          ? resultado.diasInformados +
+            " dias úteis, em dobro (" +
+            resultado.dias +
+            " dias úteis contados)"
+          : resultado.dias + " dias úteis";
+        resumoEl.textContent =
+          "Prazo de " +
+          origem +
+          ". O vencimento já inclui o último dia da contagem (art. 224, caput).";
+
+        listaEl.innerHTML = "";
+        var cronologia = resultado.cronologia;
+        for (var i = 0; i < cronologia.length; i++) {
+          var item = cronologia[i];
+          var li = document.createElement("li");
+          var ehVence = item.data === resultado.vencimento;
+          li.className = ehVence ? "vence" : item.status;
+          var seloClasse = ehVence
+            ? "selo-vence"
+            : item.status === "contado"
+              ? "selo-contado"
+              : item.status === "marco"
+                ? "selo-marco"
+                : "selo-pulado";
+          var seloTexto = ehVence
+            ? "Vencimento"
+            : item.status === "contado"
+              ? "Computado"
+              : item.status === "marco"
+                ? "Marco"
+                : "Não conta";
+          var curta = P.formatarDataCurta(item.data);
+          var semana = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"][
+            P.weekday(item.data)
+          ];
+          var motivo = item.rotulo;
+          if (item.motivo) {
+            motivo += (motivo ? " — " : "") + item.motivo;
+          }
+          li.innerHTML =
+            '<div class="dia-data"><strong></strong><span></span></div>' +
+            '<div class="dia-info"><span class="selo"></span><p class="motivo"></p></div>';
+          li.querySelector("strong").textContent = curta;
+          li.querySelector(".dia-data span").textContent = semana;
+          li.querySelector(".selo").className = "selo " + seloClasse;
+          li.querySelector(".selo").textContent = seloTexto;
+          li.querySelector(".motivo").textContent = motivo;
+          listaEl.appendChild(li);
+        }
+
+        resultadoEl.classList.add("visible");
+      }
+
+      form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        limparErro();
+
+        var rawData = dataInput.value;
+        if (!rawData) {
+          mostrarErro("Informe a data de disponibilização ou da intimação.");
+          return;
+        }
+        var dias = parseInt(diasInput.value, 10);
+        if (!Number.isFinite(dias) || dias < 1) {
+          mostrarErro("O prazo deve ser de pelo menos 1 dia.");
+          return;
+        }
+
+        var feriados;
+        try {
+          feriados = P.analisarFeriadosLocais(feriadosInput.value);
+        } catch (err) {
+          mostrarErro(err.message);
+          return;
+        }
+
+        var opcoes = { dobro: dobroInput.checked, feriadosLocais: feriados };
+        if (tipoAtual() === "djen") {
+          opcoes.disponibilizacao = rawData;
+        } else {
+          opcoes.publicacao = rawData;
+        }
+
+        try {
+          renderizar(P.calcularPrazo(dias, opcoes));
+        } catch (err2) {
+          mostrarErro(err2.message);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

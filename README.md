@@ -4,6 +4,8 @@ Biblioteca e ferramenta de linha de comando em Python 3 para calcular prazos pro
 
 Não tem dependências externas de execução: basta o Python 3.9 ou superior.
 
+**Use no navegador: https://carvalhoalves-commits.github.io/prazos-cpc/**
+
 ## English summary
 
 `prazos-cpc` is a small, dependency-free Python 3 library and CLI that computes Brazilian civil procedural deadlines under the 2015 Code of Civil Procedure. It counts only business days, treats the day after electronic publication (DJEN) as the start of the period, suspends running deadlines during the forensic recess (20 December–20 January), skips national holidays (including movable ones computed from Easter), accepts extra local holidays, and can double a deadline when the statutory hypotheses apply. It is a helper for lawyers and students, not a substitute for checking the court's own calendar.
@@ -55,6 +57,10 @@ Ou, sem instalar, a partir da raiz do repositório:
 ```bash
 PYTHONPATH=src python -m prazos_cpc calcular -d 2026-03-13 -n 15
 ```
+
+## Uso no navegador
+
+A calculadora web está em [carvalhoalves-commits.github.io/prazos-cpc](https://carvalhoalves-commits.github.io/prazos-cpc/). É uma página única, sem instalação, que aplica as mesmas regras desta biblioteca: informe a data de disponibilização no DJEN (ou a da intimação direta), o número de dias, se o prazo corre em dobro e, se for o caso, os feriados locais. O resultado traz a data de publicação, o início da contagem, o vencimento e a lista dia a dia dos dias computados e dos que foram pulados, com o motivo.
 
 ## Uso na linha de comando
 
@@ -129,6 +135,12 @@ for dia, nome in feriados_nacionais(2026).items():
 ```bash
 python -m pip install -e ".[dev]"
 python -m pytest -q
+```
+
+Para conferir se a calculadora web reproduz exatamente a biblioteca Python (é preciso ter o Node.js):
+
+```bash
+node tests/test_web.js
 ```
 
 ## Aviso
